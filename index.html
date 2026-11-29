@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Föhr Kalender</title>
+<style>
+  :root {
+    --bg: #f5f2ec; --card: #ffffff; --ink: #1d2a31; --muted: #6a767e; --line: #e3ddd3;
+    --sea: #1d5c76; --sea-dark: #164a60; --danger: #b3412f;
+    --Bettina: #2f6f9f; --Charlotte: #d0743c; --Annette: #4c955c; --Luise: #9d5293;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.4; }
+  header { background: var(--sea); color: #fff; padding: 18px 20px; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 1.5rem; letter-spacing: .3px; }
+  h1 small { display: block; font-size: .85rem; font-weight: 400; opacity: .8; }
+  .year { display: flex; align-items: center; gap: 8px; font-size: 1.3rem; font-weight: 600; }
+  .year button { background: rgba(255,255,255,.15); color: #fff; border: 0; border-radius: 8px;
+                 width: 36px; height: 36px; font-size: 1.1rem; cursor: pointer; }
+  .year button:hover { background: rgba(255,255,255,.28); }
+  main { padding: 18px 16px 60px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+            padding: 18px; margin-bottom: 18px; }
+  h2 { margin: 0 0 14px; font-size: 1.1rem; }
+  .banner { background: #fff6dc; border: 1px solid #ecd9a0; border-radius: 12px; padding: 12px 16px;
+            margin-bottom: 18px; font-size: .92rem; }
+  /* Summen */
+  .totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .tcard { border-radius: 12px; padding: 14px; border: 1px solid var(--line); position: relative; overflow: hidden; }
+  .tcard .bar { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+  .tcard .name { font-weight: 600; }
+  .tcard .n { font-size: 1.8rem; font-weight: 700; margin-top: 4px; }
+  .tcard .n span { font-size: .9rem; font-weight: 400; color: var(--muted); }
+  .tcard .pct { color: var(--muted); font-size: .9rem; }
+  .tcard .eur { margin-top: 6px; font-weight: 600; }
+  .costs { margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .95rem; }
+  .costs input { width: 140px; }
+  /* Kalender */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .88rem; margin-bottom: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .month h3 { margin: 0 0 6px; font-size: .9rem; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .grid .wd { font-size: .65rem; color: var(--muted); text-align: center; }
+  .day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: .72rem;
+         border-radius: 4px; background: #f1eee8; cursor: pointer; user-select: none; }
+  .day:hover { outline: 2px solid var(--sea); }
+  .day.booked { color: #fff; font-weight: 600; }
+  .day.today { outline: 2px solid var(--ink); }
+  .day.sel { outline: 2px dashed var(--sea); outline-offset: 1px; }
+  /* Formulare */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px;
+                  font: inherit; background: #fff; color: var(--ink); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button.primary { margin-top: 14px; background: var(--sea); color: #fff; border: 0; border-radius: 8px;
+                   padding: 10px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:hover { background: var(--sea-dark); }
+  button:disabled { opacity: .5; cursor: wait; }
+  .info { font-size: .88rem; margin-top: 10px; color: var(--muted); }
+  .info.warn { color: #8a5a00; }
+  .hint { font-size: .82rem; color: var(--muted); margin-top: 4px; }
+  /* Liste */
+  .listhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .listhead label { margin: 0; display: flex; gap: 6px; align-items: center; color: var(--muted); }
+  .listhead input { width: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .78rem; color: var(--muted); font-weight: 600; }
+  tr.cancelled td { color: #aaa; text-decoration: line-through; }
+  tr.cancelled td:last-child { text-decoration: none; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .sub { color: var(--muted); font-size: .8rem; }
+  .linkbtn { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px;
+             font: inherit; font-size: .8rem; cursor: pointer; color: var(--danger); }
+  .linkbtn:hover { border-color: var(--danger); }
+  /* Personen */
+  .people { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+  .people h4 { margin: 0 0 6px; font-size: .9rem; }
+  .chip { display: inline-block; background: #f1eee8; border-radius: 999px; padding: 3px 10px;
+          margin: 0 4px 4px 0; font-size: .82rem; }
+  .empty { color: var(--muted); font-size: .9rem; padding: 10px 0; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+           padding: 10px 18px; border-radius: 10px; font-size: .92rem; opacity: 0; transition: opacity .25s;
+           pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  #toast.err { background: var(--danger); }
+  #loading { text-align: center; color: var(--muted); padding: 40px; }
+  @media (max-width: 900px) {
+    .months { grid-template-columns: repeat(3, 1fr); }
+    .totals, .people { grid-template-columns: repeat(2, 1fr); }
+    .cols { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .months { grid-template-columns: repeat(2, 1fr); }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Föhr Kalender <small>Wer zuerst bucht, ist zuerst da</small></h1>
+    <div class="year">
+      <button id="prev" aria-label="Vorheriges Jahr">‹</button>
+      <span id="yearLabel"></span>
+      <button id="next" aria-label="Nächstes Jahr">›</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="demo" class="banner" hidden>
+    <b>Demo-Modus:</b> Noch keine Verbindung zum Google Sheet. Die Beispieldaten werden nicht gespeichert.
+    Tragen Sie in <code>index.html</code> die Web-App-Adresse bei <code>SCRIPT_URL</code> ein.
+  </div>
+  <div id="loading">Lade Buchungen …</div>
+
+  <div id="app" hidden>
+    <section>
+      <h2>Nächte pro Schwester <span id="totalNights" class="sub"></span></h2>
+      <div class="totals" id="totals"></div>
+      <div class="costs">
+        <span>Jahreskosten aufteilen:</span>
+        <input id="costInput" type="number" min="0" step="0.01" placeholder="z. B. 4800">
+        <span>€</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Kalender</h2>
+      <div class="legend" id="legend"></div>
+      <div class="months" id="months"></div>
+      <div class="hint">Tipp: Tag anklicken = Anreise, zweiten Tag anklicken = Abreise.</div>
+    </section>
+
+    <div class="cols">
+      <section id="bookSection">
+        <h2>Neue Buchung</h2>
+        <form id="bookForm">
+          <label for="person">Wer kommt? (die einladende Person)</label>
+          <select id="person" required></select>
+          <div class="hint">Nicht in der Liste? Unten unter „Personen“ hinzufügen.</div>
+          <div class="row2">
+            <div><label for="arrival">Anreise</label><input type="date" id="arrival" required></div>
+            <div><label for="departure">Abreise</label><input type="date" id="departure" required></div>
+          </div>
+          <label for="note">Notiz (optional)</label>
+          <input id="note" maxlength="200" placeholder="z. B. mit 2 Freunden">
+          <div id="formInfo" class="info"></div>
+          <button class="primary" id="bookBtn" type="submit">Buchen</button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Personen</h2>
+        <form id="personForm">
+          <div class="row2">
+            <div><label for="pName">Name</label><input id="pName" maxlength="60" required placeholder="z. B. Max"></div>
+            <div><label for="pSister">Gehört zu</label><select id="pSister" required></select></div>
+          </div>
+          <button class="primary" id="personBtn" type="submit">Person hinzufügen</button>
+        </form>
+        <div class="people" id="people"></div>
+      </section>
+    </div>
+
+    <section>
+      <div class="listhead">
+        <h2 style="margin:0">Buchungen <span id="listYear"></span></h2>
+        <label><input type="checkbox" id="showCancelled"> stornierte anzeigen</label>
+      </div>
+      <div id="list"></div>
+    </section>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+// ======================================================================
+//  EINSTELLUNG: Hier die Web-App-Adresse aus Google Apps Script eintragen
+//  (sie endet auf /exec). Leer lassen = Demo-Modus.
+const SCRIPT_URL = '';
+// ======================================================================
+
+const DAY = 86400000;
+const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const WD = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+const DEMO = !SCRIPT_URL;
+
+let SISTERS = ['Bettina','Charlotte','Annette','Luise'];
+let state = { people: [], bookings: [] };
+let year = new Date().getFullYear();
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const color = s => `var(--${SISTERS.includes(s) ? s : 'muted'})`;
+const toMs = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d); };
+const toStr = ms => new Date(ms).toISOString().slice(0, 10);
+const fmt = s => { const [y,m,d] = s.split('-'); return `${d}.${m}.${y}`; };
+const todayStr = () => { const t = new Date(); return toStr(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate())); };
+const active = () => state.bookings.filter(b => b.status !== 'storniert');
+
+/** Nächte einer Buchung, die in Jahr Y liegen (Silvester wird aufgeteilt). */
+function nightsIn(b, Y) {
+  const s = Math.max(toMs(b.arrival), Date.UTC(Y, 0, 1));
+  const e = Math.min(toMs(b.departure), Date.UTC(Y + 1, 0, 1));
+  return Math.max(0, Math.round((e - s) / DAY));
+}
+
+// ---------------- Verbindung zum Google Sheet ----------------
+async function api(action, payload = {}) {
+  if (DEMO) return demoApi(action, payload);
+  const res = action
+    ? await fetch(SCRIPT_URL, { method: 'POST', body: JSON.stringify({ action, ...payload }) })
+    : await fetch(SCRIPT_URL);
+  return res.json();
+}
+
+async function load() {
+  try {
+    const r = await api();
+    if (!r.ok) throw new Error(r.error);
+    apply(r.data);
+    $('loading').hidden = true;
+    $('app').hidden = false;
+  } catch (e) {
+    $('loading').textContent = 'Verbindung zum Google Sheet fehlgeschlagen: ' + e.message;
+  }
+}
+
+function apply(data) {
+  if (data.sisters) SISTERS = data.sisters;
+  state = { people: data.people, bookings: data.bookings };
+  render();
+}
+
+async function send(action, payload, btn, okMsg) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api(action, payload);
+    if (!r.ok) throw new Error(r.error);
+    apply(r.data);
+    toast(okMsg);
+    return true;
+  } catch (e) {
+    toast(e.message, true);
+    return false;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ---------------- Darstellung ----------------
+function render() {
+  $('yearLabel').textContent = year;
+  $('listYear').textContent = year;
+  renderTotals(); renderCalendar(); renderSelects(); renderPeople(); renderList(); updateFormInfo();
+}
+
+function renderTotals() {
+  const sums = Object.fromEntries(SISTERS.map(s => [s, 0]));
+  active().forEach(b => { if (b.sister in sums) sums[b.sister] += nightsIn(b, year); });
+  const total = Object.values(sums).reduce((a, b) => a + b, 0);
+  const cost = parseFloat($('costInput').value);
+  $('totalNights').textContent = `· ${total} Nächte gesamt`;
+  $('totals').innerHTML = SISTERS.map(s => {
+    const pct = total ? sums[s] / total * 100 : 0;
+    const eur = cost > 0 && total ? (cost * sums[s] / total).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }) : '';
+    return `<div class="tcard"><div class="bar" style="background:${color(s)}"></div>
+      <div class="name">${esc(s)}</div>
+      <div class="n">${sums[s]} <span>Nächte</span></div>
+      <div class="pct">${pct.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %</div>
+      ${eur ? `<div class="eur">${eur}</div>` : ''}</div>`;
+  }).join('');
+}
+
+function renderCalendar() {
+  $('legend').innerHTML = SISTERS.map(s => `<span><i style="background:${color(s)}"></i>${esc(s)}</span>`).join('')
+    + '<span>Mehrere Farben = gleichzeitig</span>';
+
+  // Welche Nächte sind belegt? (Nacht = Anreisetag bis Tag vor Abreise)
+  const map = {};
+  active().forEach(b => {
+    const s = Math.max(toMs(b.arrival), Date.UTC(year, 0, 1));
+    const e = Math.min(toMs(b.departure), Date.UTC(year + 1, 0, 1));
+    for (let t = s; t < e; t += DAY) (map[toStr(t)] ||= []).push(b);
+  });
+
+  const today = todayStr(), a = $('arrival').value, d = $('departure').value;
+  let html = '';
+  for (let m = 0; m < 12; m++) {
+    const first = new Date(Date.UTC(year, m, 1));
+    const lead = (first.getUTCDay() + 6) % 7;
+    const days = new Date(Date.UTC(year, m + 1, 0)).getUTCDate();
+    let cells = WD.map(w => `<div class="wd">${w}</div>`).join('') + '<div></div>'.repeat(lead);
+    for (let day = 1; day <= days; day++) {
+      const ds = toStr(Date.UTC(year, m, day));
+      const bs = map[ds] || [];
+      const sisters = [...new Set(bs.map(b => b.sister))];
+      let style = '', cls = 'day';
+      if (sisters.length === 1) style = `background:${color(sisters[0])}`;
+      else if (sisters.length > 1) {
+        const step = 100 / sisters.length;
+        style = 'background:linear-gradient(135deg,' + sisters.map((s, i) =>
+          `${color(s)} ${i * step}% ${(i + 1) * step}%`).join(',') + ')';
+      }
+      if (bs.length) cls += ' booked';
+      if (ds === today) cls += ' today';
+      if (ds === a || ds === d) cls += ' sel';
+      const title = fmt(ds) + (bs.length ? ': ' + bs.map(b => `${b.person} (${b.sister})`).join(', ') : ' – frei');
+      cells += `<div class="${cls}" style="${style}" data-date="${ds}" title="${esc(title)}">${day}</div>`;
+    }
+    html += `<div class="month"><h3>${MONTHS[m]}</h3><div class="grid">${cells}</div></div>`;
+  }
+  $('months').innerHTML = html;
+}
+
+function renderSelects() {
+  const sel = $('person'), cur = sel.value;
+  sel.innerHTML = '<option value="">– bitte wählen –</option>' + SISTERS.map(s => {
+    const ps = state.people.filter(p => p.sister === s).sort((x, y) => x.name.localeCompare(y.name, 'de'));
+    return `<optgroup label="${esc(s)}">${ps.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</optgroup>`;
+  }).join('');
+  sel.value = cur;
+  const ps = $('pSister'), cur2 = ps.value;
+  ps.innerHTML = '<option value="">– bitte wählen –</option>' + SISTERS.map(s => `<option>${esc(s)}</option>`).join('');
+  ps.value = cur2;
+}
+
+function renderPeople() {
+  $('people').innerHTML = SISTERS.map(s => {
+    const ps = state.people.filter(p => p.sister === s).sort((x, y) => x.name.localeCompare(y.name, 'de'));
+    return `<div><h4><span class="dot" style="background:${color(s)}"></span>${esc(s)}</h4>
+      ${ps.map(p => `<span class="chip">${esc(p.name)}</span>`).join('')}</div>`;
+  }).join('');
+}
+
+function renderList() {
+  const showC = $('showCancelled').checked;
+  const rows = state.bookings
+    .filter(b => nightsIn(b, year) > 0 && (showC || b.status !== 'storniert'))
+    .sort((x, y) => x.arrival.localeCompare(y.arrival) || x.bookedAt.localeCompare(y.bookedAt));
+  if (!rows.length) { $('list').innerHTML = `<div class="empty">Noch keine Buchungen für ${year}.</div>`; return; }
+  $('list').innerHTML = `<table><thead><tr>
+      <th>Wer</th><th>Zeitraum</th><th>Nächte ${year}</th><th class="hide-sm">Gebucht am</th><th></th>
+    </tr></thead><tbody>` + rows.map(b => {
+      const n = nightsIn(b, year), cancelled = b.status === 'storniert';
+      const split = n !== b.nights ? `<div class="sub">von ${b.nights} insgesamt</div>` : '';
+      const booked = new Date(b.bookedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+      return `<tr class="${cancelled ? 'cancelled' : ''}">
+        <td><span class="dot" style="background:${color(b.sister)}"></span>${esc(b.person)}
+          ${b.person !== b.sister ? `<div class="sub">für ${esc(b.sister)}</div>` : ''}
+          ${b.note ? `<div class="sub">${esc(b.note)}</div>` : ''}</td>
+        <td>${fmt(b.arrival)} – ${fmt(b.departure)}</td>
+        <td>${n}${split}</td>
+        <td class="hide-sm">${booked}</td>
+        <td>${cancelled ? '<span class="sub">storniert</span>' : `<button class="linkbtn" data-cancel="${esc(b.id)}">Stornieren</button>`}</td>
+      </tr>`;
+    }).join('') + '</tbody></table>';
+}
+
+function updateFormInfo() {
+  const a = $('arrival').value, d = $('departure').value, info = $('formInfo');
+  info.className = 'info';
+  if (!a || !d) { info.textContent = ''; return; }
+  const n = Math.round((toMs(d) - toMs(a)) / DAY);
+  if (n < 1) { info.className = 'info warn'; info.textContent = 'Die Abreise muss nach der Anreise liegen.'; return; }
+  let txt = `${n} ${n === 1 ? 'Nacht' : 'Nächte'}`;
+  const y1 = +a.slice(0, 4), y2 = +toStr(toMs(d) - DAY).slice(0, 4);
+  if (y2 > y1) {
+    const parts = [];
+    for (let y = y1; y <= y2; y++) parts.push(`${nightsIn({ arrival: a, departure: d }, y)} in ${y}`);
+    txt += ` (davon ${parts.join(', ')})`;
+  }
+  const overlap = active().filter(b => b.arrival < d && b.departure > a);
+  if (overlap.length) {
+    info.className = 'info warn';
+    txt += ' · Gleichzeitig da (zählt für beide): ' + overlap.map(b => `${b.person} (${fmt(b.arrival)}–${fmt(b.departure)})`).join(', ');
+  }
+  info.textContent = txt;
+}
+
+function toast(msg, err) {
+  const t = $('toast');
+  t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.className = '', err ? 5000 : 2500);
+}
+
+// ---------------- Bedienung ----------------
+$('prev').onclick = () => { year--; render(); };
+$('next').onclick = () => { year++; render(); };
+$('costInput').oninput = renderTotals;
+$('showCancelled').onchange = renderList;
+['arrival', 'departure'].forEach(id => $(id).addEventListener('change', () => { updateFormInfo(); renderCalendar(); }));
+
+$('months').addEventListener('click', e => {
+  const ds = e.target.dataset && e.target.dataset.date;
+  if (!ds) return;
+  const a = $('arrival'), d = $('departure');
+  if (!a.value || d.value || ds <= a.value) { a.value = ds; d.value = ''; }
+  else d.value = ds;
+  updateFormInfo(); renderCalendar();
+  if (d.value) $('bookSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+$('bookForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const payload = { person: $('person').value, arrival: $('arrival').value, departure: $('departure').value, note: $('note').value };
+  if (!payload.person) return toast('Bitte eine Person auswählen.', true);
+  const ok = await send('addBooking', payload, $('bookBtn'), 'Gebucht! ✓');
+  if (ok) { $('arrival').value = ''; $('departure').value = ''; $('note').value = ''; updateFormInfo(); renderCalendar(); }
+});
+
+$('personForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const ok = await send('addPerson', { name: $('pName').value, sister: $('pSister').value }, $('personBtn'), 'Person hinzugefügt ✓');
+  if (ok) $('pName').value = '';
+});
+
+$('list').addEventListener('click', async e => {
+  const id = e.target.dataset && e.target.dataset.cancel;
+  if (!id) return;
+  const b = state.bookings.find(x => x.id === id);
+  if (!confirm(`Buchung von ${b.person} (${fmt(b.arrival)} – ${fmt(b.departure)}) stornieren?`)) return;
+  send('cancelBooking', { id }, e.target, 'Storniert');
+});
+
+// ---------------- Demo-Modus (ohne Google Sheet) ----------------
+const demo = {
+  people: [
+    { name: 'Bettina', sister: 'Bettina' }, { name: 'Charlotte', sister: 'Charlotte' },
+    { name: 'Annette', sister: 'Annette' }, { name: 'Luise', sister: 'Luise' },
+    { name: 'Max', sister: 'Bettina' }, { name: 'Lena', sister: 'Charlotte' }, { name: 'Jonas', sister: 'Luise' }
+  ],
+  bookings: []
+};
+(function seed() {
+  const y = year, mk = (person, a, d, note = '') => ({
+    id: Math.random().toString(36).slice(2), bookedAt: new Date().toISOString(), person,
+    sister: demo.people.find(p => p.name === person).sister, arrival: a, departure: d,
+    nights: Math.round((toMs(d) - toMs(a)) / DAY), status: 'aktiv', note });
+  demo.bookings.push(
+    mk('Bettina', `${y}-04-03`, `${y}-04-10`), mk('Max', `${y}-07-18`, `${y}-08-01`, 'mit 2 Freunden'),
+    mk('Charlotte', `${y}-07-25`, `${y}-07-30`), mk('Annette', `${y}-09-05`, `${y}-09-19`),
+    mk('Jonas', `${y}-12-28`, `${y + 1}-01-03`, 'Silvester'), mk('Lena', `${y}-05-14`, `${y}-05-18`));
+})();
+function demoApi(action, p) {
+  const ok = () => ({ ok: true, data: JSON.parse(JSON.stringify({ sisters: SISTERS, ...demo })) });
+  const fail = error => ({ ok: false, error });
+  if (!action) return ok();
+  if (action === 'addBooking') {
+    const person = demo.people.find(x => x.name === p.person);
+    const n = Math.round((toMs(p.departure) - toMs(p.arrival)) / DAY);
+    if (!person) return fail('Diese Person ist nicht in der Personenliste.');
+    if (!(n >= 1)) return fail('Die Abreise muss nach der Anreise liegen.');
+    demo.bookings.push({ id: Math.random().toString(36).slice(2), bookedAt: new Date().toISOString(),
+      person: person.name, sister: person.sister, arrival: p.arrival, departure: p.departure,
+      nights: n, status: 'aktiv', note: p.note || '' });
+  } else if (action === 'cancelBooking') {
+    demo.bookings.find(b => b.id === p.id).status = 'storniert';
+  } else if (action === 'addPerson') {
+    const name = (p.name || '').trim();
+    if (!name) return fail('Bitte einen Namen eingeben.');
+    if (!SISTERS.includes(p.sister)) return fail('Bitte eine der vier Schwestern auswählen.');
+    if (demo.people.some(x => x.name.toLowerCase() === name.toLowerCase())) return fail(`"${name}" gibt es schon in der Liste.`);
+    demo.people.push({ name, sister: p.sister });
+  }
+  return ok();
+}
+
+if (DEMO) $('demo').hidden = false;
+load();
+</script>
+</body>
+</html>
