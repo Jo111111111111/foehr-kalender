@@ -1,3 +1,4 @@
+/** @OnlyCurrentDoc */
 /**
  * Föhr Kalender – Speicher im Google Sheet
  * -----------------------------------------
