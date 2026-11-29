@@ -1,0 +1,11 @@
+# macOS
+.DS_Store
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+
+# Local secrets and settings
+.env
+.env.*
