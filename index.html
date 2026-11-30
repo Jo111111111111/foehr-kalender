@@ -146,6 +146,9 @@
   .btnrow button { width: 100%; padding: 13px; color: var(--tint); font-weight: 500; }
   .btnrow button:hover { background: var(--fill); }
   .btnrow button.danger { color: var(--danger); }
+  .btnrow button.strong { font-weight: 600; }
+  .btnrow + .btnrow::before, .confirm-q + .btnrow::before { content: ''; position: absolute; top: 0; left: 0; right: 0; border-top: .5px solid var(--line); }
+  .confirm-q { padding: 12px 14px; text-align: center; font-size: .85rem; color: var(--muted); }
   button:disabled { opacity: .5; cursor: wait; }
   .info { font-size: .85rem; color: var(--muted); margin: 8px 14px 0; min-height: 1.2em; }
   .info.warn { color: #c77700; }
@@ -705,7 +708,14 @@ function openDetails(id) {
       <div class="frow"><span>Gebucht am</span><span class="val">${esc(booked)}</span></div>
       ${cancelled ? '<div class="frow"><span>Status</span><span class="val">storniert</span></div>' : ''}
     </div>
-    ${cancelled ? '' : `<div class="group"><div class="btnrow"><button class="danger" data-cancel="${esc(b.id)}">Buchung stornieren</button></div></div>`}
+    ${cancelled ? '' : `<div class="group" id="cancelGroup">
+      <div class="btnrow"><button class="danger" data-ask-cancel>Buchung stornieren</button></div>
+    </div>
+    <div class="group" id="confirmGroup" hidden>
+      <div class="confirm-q">Buchung von ${esc(b.person)} (${fmt(b.arrival)} – ${fmt(b.departure)}) wirklich stornieren?</div>
+      <div class="btnrow"><button class="danger strong" data-cancel="${esc(b.id)}">Ja, stornieren</button></div>
+      <div class="btnrow"><button data-keep>Nicht stornieren</button></div>
+    </div>`}
     <div id="detInfo" class="info"></div>`;
   $('detDlg').showModal();
 }
@@ -723,12 +733,18 @@ $('bookDlg').addEventListener('close', () => {
   if (screen === 'calendar') render();
 });
 
+// Stornieren in zwei Schritten, direkt im Dialog. (Kein confirm(): das blockieren
+// manche Browser, z. B. wenn der Link aus WhatsApp oder Instagram geöffnet wird.)
 $('detDlg').addEventListener('click', async e => {
+  const ask = e.target.closest('[data-ask-cancel]'), keep = e.target.closest('[data-keep]');
+  if (ask || keep) {
+    $('cancelGroup').hidden = !!ask;
+    $('confirmGroup').hidden = !ask;
+    return;
+  }
   const btn = e.target.closest('[data-cancel]');
   if (!btn) return;
-  const b = state.bookings.find(x => x.id === btn.dataset.cancel);
-  if (!confirm(`Buchung von ${b.person} (${fmt(b.arrival)} – ${fmt(b.departure)}) stornieren?`)) return;
-  if (await send('cancelBooking', { id: b.id }, btn, 'Storniert', $('detInfo'))) $('detDlg').close();
+  if (await send('cancelBooking', { id: btn.dataset.cancel }, btn, 'Storniert', $('detInfo'))) $('detDlg').close();
 });
 
 // ---------------- Menü ----------------
