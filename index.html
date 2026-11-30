@@ -326,6 +326,11 @@
       <label class="frow"><span>Notiz</span><input id="note" maxlength="200" placeholder="optional, z. B. mit 2 Freunden"></label>
     </div>
     <div id="formInfo" class="info"></div>
+    <div class="group" id="overlapGroup" style="margin-top:14px" hidden>
+      <div class="confirm-q" id="overlapText"></div>
+      <div class="btnrow"><button type="button" class="strong" id="overlapYes">Trotzdem buchen</button></div>
+      <div class="btnrow"><button type="button" id="overlapNo">Zurück</button></div>
+    </div>
     <div class="hint">Person fehlt? Unter „Wer kommt?“ ganz unten „Neue Person“ wählen.</div>
   </form>
 </dialog>
@@ -729,6 +734,7 @@ function openDetails(id) {
 });
 $('bookDlg').addEventListener('close', () => {
   pick = { a: null, d: null };
+  resetOverlap();
   if ($('person').value === NEW_PERSON) { $('person').value = ''; toggleNewPerson(); }
   if (screen === 'calendar') render();
 });
@@ -803,6 +809,13 @@ $('cal').addEventListener('click', e => {
 
 $('person').addEventListener('change', () => { if (toggleNewPerson()) $('newName').focus(); });
 
+// Rückfrage bei Überschneidung: „Trotzdem buchen“ schickt das Formular erneut ab
+let overlapOk = false;
+function resetOverlap() { overlapOk = false; $('overlapGroup').hidden = true; }
+$('overlapYes').onclick = () => { overlapOk = true; $('bookForm').requestSubmit(); };
+$('overlapNo').onclick = resetOverlap;
+['arrival', 'departure'].forEach(id => $(id).addEventListener('change', resetOverlap));
+
 $('bookForm').addEventListener('submit', async e => {
   e.preventDefault();
   const payload = { person: $('person').value, arrival: $('arrival').value, departure: $('departure').value, note: $('note').value };
@@ -810,11 +823,26 @@ $('bookForm').addEventListener('submit', async e => {
   const fail = msg => { info.className = 'info err'; info.textContent = msg; };
   if (!payload.person) return fail('Bitte auswählen, wer kommt.');
 
+  const isNew = payload.person === NEW_PERSON;
+  const name = $('newName').value.trim(), sister = $('newSister').value;
+  if (isNew && !name) { $('newName').focus(); return fail('Bitte den Namen der neuen Person eingeben.'); }
+  if (isNew && !sister) return fail('Bitte auswählen, zu welcher Schwester die Person gehört.');
+
+  // Ist in dem Zeitraum schon jemand da? Dann erst nachfragen.
+  const overlap = active().filter(b => b.arrival < payload.departure && b.departure > payload.arrival);
+  if (overlap.length && !overlapOk) {
+    $('overlapText').textContent = 'In diesem Zeitraum ist schon jemand da: '
+      + overlap.map(b => `${b.person} (${fmt(b.arrival)} – ${fmt(b.departure)})`).join(', ')
+      + '. Trotzdem buchen?';
+    $('overlapGroup').hidden = false;
+    $('overlapYes').focus();
+    return;
+  }
+  overlapOk = false;
+  $('overlapGroup').hidden = true;
+
   // Neue Person: zuerst in die Personenliste eintragen, dann buchen
-  if (payload.person === NEW_PERSON) {
-    const name = $('newName').value.trim(), sister = $('newSister').value;
-    if (!name) { $('newName').focus(); return fail('Bitte den Namen der neuen Person eingeben.'); }
-    if (!sister) return fail('Bitte auswählen, zu welcher Schwester die Person gehört.');
+  if (isNew) {
     if (!(await send('addPerson', { name, sister }, $('bookBtn'), `${name} hinzugefügt ✓`, info))) return;
     $('person').value = name;
     toggleNewPerson();
