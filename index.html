@@ -326,10 +326,10 @@
       <label class="frow"><span>Notiz</span><input id="note" maxlength="200" placeholder="optional, z. B. mit 2 Freunden"></label>
     </div>
     <div id="formInfo" class="info"></div>
-    <div class="group" id="overlapGroup" style="margin-top:14px" hidden>
+    <div class="group" id="overlapGroup" style="margin-top:18px" hidden>
       <div class="confirm-q" id="overlapText"></div>
-      <div class="btnrow"><button type="button" class="strong" id="overlapYes">Trotzdem buchen</button></div>
-      <div class="btnrow"><button type="button" id="overlapNo">Zurück</button></div>
+      <div class="btnrow"><button type="button" class="danger strong" id="overlapYes">Ja, trotzdem buchen</button></div>
+      <div class="btnrow"><button type="button" id="overlapNo">Nicht buchen</button></div>
     </div>
     <div class="hint">Person fehlt? Unter „Wer kommt?“ ganz unten „Neue Person“ wählen.</div>
   </form>
@@ -811,7 +811,7 @@ $('person').addEventListener('change', () => { if (toggleNewPerson()) $('newName
 
 // Rückfrage bei Überschneidung: „Trotzdem buchen“ schickt das Formular erneut ab
 let overlapOk = false;
-function resetOverlap() { overlapOk = false; $('overlapGroup').hidden = true; }
+function resetOverlap() { overlapOk = false; $('overlapGroup').hidden = true; $('formInfo').hidden = false; }
 $('overlapYes').onclick = () => { overlapOk = true; $('bookForm').requestSubmit(); };
 $('overlapNo').onclick = resetOverlap;
 ['arrival', 'departure'].forEach(id => $(id).addEventListener('change', resetOverlap));
@@ -833,13 +833,13 @@ $('bookForm').addEventListener('submit', async e => {
   if (overlap.length && !overlapOk) {
     $('overlapText').textContent = 'In diesem Zeitraum ist schon jemand da: '
       + overlap.map(b => `${b.person} (${fmt(b.arrival)} – ${fmt(b.departure)})`).join(', ')
-      + '. Trotzdem buchen?';
+      + '. Wirklich trotzdem buchen?';
     $('overlapGroup').hidden = false;
+    $('formInfo').hidden = true; // steht schon in der Frage
     $('overlapYes').focus();
     return;
   }
-  overlapOk = false;
-  $('overlapGroup').hidden = true;
+  resetOverlap();
 
   // Neue Person: zuerst in die Personenliste eintragen, dann buchen
   if (isNew) {
