@@ -312,6 +312,8 @@
     </div>
     <div class="group">
       <label class="frow"><span>Wer kommt?</span><select id="person" required></select></label>
+      <label class="frow" id="newNameRow" hidden><span>Name</span><input id="newName" maxlength="60" placeholder="z. B. Max" autocomplete="off"></label>
+      <label class="frow" id="newSisterRow" hidden><span>Gehört zu</span><select id="newSister"></select></label>
     </div>
     <div class="group" style="margin-top:18px">
       <label class="frow"><span>Anreise</span><input type="date" id="arrival" required></label>
@@ -321,7 +323,7 @@
       <label class="frow"><span>Notiz</span><input id="note" maxlength="200" placeholder="optional, z. B. mit 2 Freunden"></label>
     </div>
     <div id="formInfo" class="info"></div>
-    <div class="hint">Person fehlt? Im Menü ☰ unter „Personen“ hinzufügen.</div>
+    <div class="hint">Person fehlt? Unter „Wer kommt?“ ganz unten „Neue Person“ wählen.</div>
   </form>
 </dialog>
 
@@ -343,6 +345,7 @@ const DAY = 86400000;
 const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const WD = ['Mo','Di','Mi','Do','Fr','Sa','So'];
 const DEMO = !SCRIPT_URL || new URLSearchParams(location.search).has('demo');
+const NEW_PERSON = '__neu__';
 
 let SISTERS = ['Bettina','Charlotte','Annette','Luise'];
 let state = { people: [], bookings: [] };
@@ -627,11 +630,21 @@ function renderSelects() {
   sel.innerHTML = '<option value="">Bitte wählen</option>' + SISTERS.map(s => {
     const ps = state.people.filter(p => p.sister === s).sort((x, y) => x.name.localeCompare(y.name, 'de'));
     return `<optgroup label="${esc(s)}">${ps.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('')}</optgroup>`;
-  }).join('');
+  }).join('') + `<option value="${NEW_PERSON}">＋ Neue Person …</option>`;
   sel.value = cur;
-  const ps = $('pSister'), cur2 = ps.value;
-  ps.innerHTML = '<option value="">Bitte wählen</option>' + SISTERS.map(s => `<option>${esc(s)}</option>`).join('');
-  ps.value = cur2;
+  ['pSister', 'newSister'].forEach(id => {
+    const ps = $(id), cur2 = ps.value;
+    ps.innerHTML = '<option value="">Bitte wählen</option>' + SISTERS.map(s => `<option>${esc(s)}</option>`).join('');
+    ps.value = cur2;
+  });
+}
+
+/** Zeigt die Felder für eine neue Person, wenn „Neue Person …“ gewählt ist. */
+function toggleNewPerson() {
+  const isNew = $('person').value === NEW_PERSON;
+  $('newNameRow').hidden = $('newSisterRow').hidden = !isNew;
+  if (!isNew) { $('newName').value = ''; $('newSister').value = ''; }
+  return isNew;
 }
 
 function renderPickHint() {
@@ -704,7 +717,11 @@ function openDetails(id) {
     if (e.target === dlg || e.target.closest('[data-close]')) dlg.close();
   });
 });
-$('bookDlg').addEventListener('close', () => { pick = { a: null, d: null }; if (screen === 'calendar') render(); });
+$('bookDlg').addEventListener('close', () => {
+  pick = { a: null, d: null };
+  if ($('person').value === NEW_PERSON) { $('person').value = ''; toggleNewPerson(); }
+  if (screen === 'calendar') render();
+});
 
 $('detDlg').addEventListener('click', async e => {
   const btn = e.target.closest('[data-cancel]');
@@ -768,13 +785,29 @@ $('cal').addEventListener('click', e => {
   if (item) openDetails(item.dataset.id);
 }));
 
+$('person').addEventListener('change', () => { if (toggleNewPerson()) $('newName').focus(); });
+
 $('bookForm').addEventListener('submit', async e => {
   e.preventDefault();
   const payload = { person: $('person').value, arrival: $('arrival').value, departure: $('departure').value, note: $('note').value };
   const info = $('formInfo');
-  if (!payload.person) { info.className = 'info err'; info.textContent = 'Bitte auswählen, wer kommt.'; return; }
+  const fail = msg => { info.className = 'info err'; info.textContent = msg; };
+  if (!payload.person) return fail('Bitte auswählen, wer kommt.');
+
+  // Neue Person: zuerst in die Personenliste eintragen, dann buchen
+  if (payload.person === NEW_PERSON) {
+    const name = $('newName').value.trim(), sister = $('newSister').value;
+    if (!name) { $('newName').focus(); return fail('Bitte den Namen der neuen Person eingeben.'); }
+    if (!sister) return fail('Bitte auswählen, zu welcher Schwester die Person gehört.');
+    if (!(await send('addPerson', { name, sister }, $('bookBtn'), `${name} hinzugefügt ✓`, info))) return;
+    $('person').value = name;
+    toggleNewPerson();
+    payload.person = name;
+  }
+
   if (await send('addBooking', payload, $('bookBtn'), 'Gebucht ✓', info)) {
     $('note').value = ''; $('person').value = '';
+    toggleNewPerson();
     $('bookDlg').close();
   }
 });
