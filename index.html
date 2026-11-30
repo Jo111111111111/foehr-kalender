@@ -382,6 +382,9 @@ function nightsIn(b, Y) {
   return Math.max(0, Math.round((e - s) / DAY));
 }
 
+/** Im Kalender wird ein Aufenthalt bis einschließlich Abreisetag gezeigt (Ende = Tag nach der Abreise). */
+const shownUntil = b => toMs(b.departure) + DAY;
+
 /** "davon 3 in 2026, 2 in 2027", wenn ein Aufenthalt über Silvester geht. */
 function yearSplit(a, d) {
   const y1 = +a.slice(0, 4), y2 = +toStr(toMs(d) - DAY).slice(0, 4);
@@ -485,11 +488,11 @@ function renderMonth() {
   let html = '<div class="mhead">' + WD.map(w => `<div>${w}</div>`).join('') + '</div><div class="mgrid">';
   for (let w = 0; w < weeks; w++) {
     const ws = start + w * 7 * DAY, we = ws + 7 * DAY;
-    // Balken: eine Buchung belegt die Nächte von Anreise bis zum Tag vor der Abreise
-    const segs = act.filter(b => toMs(b.arrival) < we && toMs(b.departure) > ws).map(b => {
-      const s = Math.max(toMs(b.arrival), ws), e = Math.min(toMs(b.departure), we);
+    // Balken: von Anreise bis einschließlich Abreisetag (gezählt werden aber nur die Nächte)
+    const segs = act.filter(b => toMs(b.arrival) < we && shownUntil(b) > ws).map(b => {
+      const s = Math.max(toMs(b.arrival), ws), e = Math.min(shownUntil(b), we);
       return { b, col: Math.round((s - ws) / DAY), span: Math.round((e - s) / DAY),
-               l: toMs(b.arrival) < ws, r: toMs(b.departure) > we };
+               l: toMs(b.arrival) < ws, r: shownUntil(b) > we };
     }).sort((x, y) => x.col - y.col || y.span - x.span);
     const lanes = [];
     segs.forEach(s => {
@@ -518,18 +521,19 @@ function renderMonth() {
   $('cal').innerHTML = html + '</div>';
 }
 
-function nightMap(Y) {
+/** Welche Tage im Jahr Y belegt sind: Anreise bis einschließlich Abreisetag. */
+function dayMap(Y) {
   const map = {};
   active().forEach(b => {
     const s = Math.max(toMs(b.arrival), Date.UTC(Y, 0, 1));
-    const e = Math.min(toMs(b.departure), Date.UTC(Y + 1, 0, 1));
+    const e = Math.min(shownUntil(b), Date.UTC(Y + 1, 0, 1));
     for (let t = s; t < e; t += DAY) (map[toStr(t)] ||= []).push(b);
   });
   return map;
 }
 
 function renderYear() {
-  const map = nightMap(year), today = todayStr();
+  const map = dayMap(year), today = todayStr();
   let html = '<div class="ygrid">';
   for (let m = 0; m < 12; m++) {
     const first = new Date(Date.UTC(year, m, 1));
@@ -575,7 +579,7 @@ function renderCalList() {
   let rows, title;
   if (view === 'month') {
     const ms = Date.UTC(year, month, 1), me = Date.UTC(year, month + 1, 1);
-    rows = active().filter(b => toMs(b.arrival) < me && toMs(b.departure) > ms);
+    rows = active().filter(b => toMs(b.arrival) < me && shownUntil(b) > ms);
     title = `Buchungen im ${MONTHS[month]}`;
   } else {
     rows = active().filter(b => nightsIn(b, year) > 0);
